@@ -1,0 +1,1573 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>如何做一个 Claude Code？</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Noto+Sans+SC:wght@300;400;500;600;700;900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/4.6.1/reveal.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/4.6.1/plugin/highlight/monokai.min.css" id="highlight-theme">
+    <style>
+        :root {
+            /* Color Palette - Light & Projection Friendly */
+            --bg-primary: #FAFBFD;
+            --bg-secondary: #F0F4F8;
+            --bg-card: #FFFFFF;
+            --text-primary: #1A202C;
+            --text-secondary: #4A5568;
+            --text-muted: #718096;
+            --accent-blue: #2563EB;
+            --accent-blue-light: #3B82F6;
+            --accent-blue-bg: #EFF6FF;
+            --accent-green: #059669;
+            --accent-green-light: #10B981;
+            --accent-green-bg: #ECFDF5;
+            --accent-purple: #7C3AED;
+            --accent-purple-bg: #F5F3FF;
+            --accent-orange: #EA580C;
+            --accent-orange-bg: #FFF7ED;
+            --border-color: #E2E8F0;
+            --gradient-blue: linear-gradient(135deg, #2563EB, #3B82F6);
+            --gradient-green: linear-gradient(135deg, #059669, #10B981);
+            --gradient-purple: linear-gradient(135deg, #7C3AED, #8B5CF6);
+            --shadow-sm: 0 1px 3px rgba(0,0,0,0.08);
+            --shadow-md: 0 4px 12px rgba(0,0,0,0.08);
+            --shadow-lg: 0 8px 30px rgba(0,0,0,0.1);
+        }
+
+        /* ========== reveal.js Theme Override ========== */
+        .reveal-viewport {
+            background: var(--bg-primary);
+        }
+        .reveal {
+            font-family: 'Noto Sans SC', 'Inter', system-ui, sans-serif;
+            font-size: 32px;
+            color: var(--text-primary);
+        }
+        .reveal .slides {
+            text-align: left;
+        }
+        .reveal .slides section {
+            padding: 36px 50px;
+            box-sizing: border-box;
+            overflow: hidden;
+        }
+
+        /* Headings */
+        .reveal h1, .reveal h2, .reveal h3, .reveal h4 {
+            font-family: 'Inter', 'Noto Sans SC', system-ui, sans-serif;
+            color: var(--text-primary);
+            font-weight: 700;
+            letter-spacing: -0.02em;
+            text-transform: none;
+            margin-bottom: 0.5em;
+        }
+        .reveal h1 { font-size: 2.2em; line-height: 1.2; }
+        .reveal h2 { font-size: 1.6em; line-height: 1.3; }
+        .reveal h3 { font-size: 1.2em; line-height: 1.4; }
+        .reveal p { line-height: 1.7; color: var(--text-secondary); margin-bottom: 0.8em; }
+        .reveal li { line-height: 1.6; margin-bottom: 0.3em; }
+        .reveal ul, .reveal ol { margin-left: 1em; }
+        .reveal strong { color: var(--text-primary); font-weight: 600; }
+        .reveal a { color: var(--accent-blue); text-decoration: none; }
+
+        /* ========== Custom Slide Layouts ========== */
+
+        /* Cover Slide */
+        .slide-cover {
+            display: flex !important;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center !important;
+            min-height: 100%;
+        }
+        .slide-cover .cover-badge {
+            display: inline-block;
+            background: var(--accent-blue-bg);
+            color: var(--accent-blue);
+            font-size: 0.55em;
+            font-weight: 600;
+            padding: 6px 20px;
+            border-radius: 20px;
+            margin-bottom: 24px;
+            letter-spacing: 0.05em;
+        }
+        .slide-cover h1 {
+            background: var(--gradient-blue);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            font-size: 2.6em;
+            font-weight: 800;
+            margin-bottom: 0.2em;
+        }
+        .slide-cover .subtitle {
+            font-size: 0.85em;
+            color: var(--text-muted);
+            font-weight: 400;
+            margin-bottom: 2em;
+        }
+        .slide-cover .author {
+            font-size: 0.55em;
+            color: var(--text-muted);
+        }
+        .slide-cover .author span {
+            color: var(--accent-blue);
+            font-weight: 500;
+        }
+
+        /* Section Divider */
+        .slide-section {
+            display: flex !important;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center !important;
+            min-height: 100%;
+        }
+        .slide-section .section-number {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 56px;
+            height: 56px;
+            border-radius: 16px;
+            font-size: 0.8em;
+            font-weight: 700;
+            margin-bottom: 20px;
+            color: #fff;
+        }
+        .slide-section .section-number.blue { background: var(--gradient-blue); }
+        .slide-section .section-number.green { background: var(--gradient-green); }
+        .slide-section h2 {
+            font-size: 2em;
+            margin-bottom: 0.3em;
+        }
+        .slide-section .section-desc {
+            font-size: 0.7em;
+            color: var(--text-muted);
+            max-width: 600px;
+        }
+
+        /* Formula Highlight */
+        .formula-box {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 16px;
+            padding: 28px 40px;
+            background: var(--bg-card);
+            border: 2px solid var(--border-color);
+            border-radius: 16px;
+            box-shadow: var(--shadow-md);
+            font-size: 1.3em;
+            font-weight: 700;
+            margin: 24px auto;
+            max-width: fit-content;
+            letter-spacing: -0.01em;
+        }
+        .formula-box .f-model { color: var(--accent-blue); }
+        .formula-box .f-tools { color: var(--accent-green); }
+        .formula-box .f-context { color: var(--accent-purple); }
+        .formula-box .f-op { color: var(--text-muted); font-weight: 400; }
+        .formula-box .f-eq { color: var(--text-primary); }
+
+        /* Card Grid */
+        .card-grid {
+            display: grid;
+            gap: 16px;
+            margin: 20px 0;
+        }
+        .card-grid.cols-2 { grid-template-columns: 1fr 1fr; }
+        .card-grid.cols-3 { grid-template-columns: 1fr 1fr 1fr; }
+        .card-grid.cols-4 { grid-template-columns: 1fr 1fr 1fr 1fr; }
+
+        .card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 20px 24px;
+            box-shadow: var(--shadow-sm);
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .card:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-md);
+        }
+        .card .card-icon {
+            font-size: 1.5em;
+            margin-bottom: 8px;
+        }
+        .card .card-title {
+            font-weight: 600;
+            font-size: 0.75em;
+            color: var(--text-primary);
+            margin-bottom: 4px;
+        }
+        .card .card-desc {
+            font-size: 0.55em;
+            color: var(--text-muted);
+            line-height: 1.5;
+        }
+
+        /* Timeline */
+        .timeline {
+            position: relative;
+            margin: 24px 0;
+            padding-left: 0;
+        }
+        .timeline::before {
+            content: '';
+            position: absolute;
+            left: 24px;
+            top: 0;
+            bottom: 0;
+            width: 3px;
+            background: linear-gradient(to bottom, var(--accent-blue), var(--accent-green));
+            border-radius: 2px;
+        }
+        .timeline-item {
+            position: relative;
+            padding-left: 60px;
+            margin-bottom: 20px;
+            list-style: none;
+        }
+        .timeline-item::before {
+            content: '';
+            position: absolute;
+            left: 16px;
+            top: 6px;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            border: 3px solid var(--accent-blue);
+            background: var(--bg-card);
+            z-index: 1;
+        }
+        .timeline-item:last-child::before {
+            border-color: var(--accent-green);
+        }
+        .timeline-item .t-year {
+            font-weight: 700;
+            color: var(--accent-blue);
+            font-size: 0.85em;
+        }
+        .timeline-item:last-child .t-year {
+            color: var(--accent-green);
+        }
+        .timeline-item .t-desc {
+            font-size: 0.7em;
+            color: var(--text-secondary);
+        }
+
+        /* Code Blocks - Override highlight theme for light */
+        .reveal pre {
+            background: #FAFBFD;
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            box-shadow: var(--shadow-sm);
+            padding: 0;
+            margin: 12px 0;
+            width: 100%;
+            font-size: 0.52em;
+        }
+        .reveal pre code {
+            font-family: 'JetBrains Mono', 'Menlo', monospace;
+            padding: 18px 24px;
+            line-height: 1.55;
+            max-height: 520px;
+            border-radius: 12px;
+        }
+        /* Wide code block variant */
+        .reveal pre.wide {
+            font-size: 0.56em;
+        }
+        .reveal pre.compact {
+            font-size: 0.46em;
+        }
+        .reveal pre.compact code {
+            line-height: 1.45;
+            padding: 14px 20px;
+        }
+
+        /* Custom light code theme */
+        .reveal pre code.hljs {
+            background: #FAFBFD;
+            color: #1A202C;
+        }
+        .hljs-keyword { color: #7C3AED; }
+        .hljs-string { color: #059669; }
+        .hljs-comment { color: #94A3B8; font-style: italic; }
+        .hljs-function { color: #2563EB; }
+        .hljs-title { color: #2563EB; }
+        .hljs-number { color: #EA580C; }
+        .hljs-built_in { color: #D97706; }
+        .hljs-params { color: #4A5568; }
+        .hljs-attr { color: #B91C1C; }
+        .hljs-literal { color: #EA580C; }
+
+        /* Tag / Badge */
+        .tag {
+            display: inline-block;
+            padding: 3px 12px;
+            border-radius: 6px;
+            font-size: 0.6em;
+            font-weight: 600;
+            margin: 2px 4px;
+        }
+        .tag-blue { background: var(--accent-blue-bg); color: var(--accent-blue); }
+        .tag-green { background: var(--accent-green-bg); color: var(--accent-green); }
+        .tag-purple { background: var(--accent-purple-bg); color: var(--accent-purple); }
+        .tag-orange { background: var(--accent-orange-bg); color: var(--accent-orange); }
+
+        /* Callout / Insight Box */
+        .callout {
+            background: var(--bg-card);
+            border-left: 4px solid var(--accent-blue);
+            border-radius: 0 12px 12px 0;
+            padding: 20px 24px;
+            margin: 20px 0;
+            box-shadow: var(--shadow-sm);
+        }
+        .callout.green { border-left-color: var(--accent-green); }
+        .callout.purple { border-left-color: var(--accent-purple); }
+        .callout.orange { border-left-color: var(--accent-orange); }
+        .callout .callout-title {
+            font-weight: 700;
+            font-size: 0.75em;
+            margin-bottom: 6px;
+            color: var(--text-primary);
+        }
+        .callout .callout-body {
+            font-size: 0.65em;
+            color: var(--text-secondary);
+            line-height: 1.7;
+        }
+
+        /* Number List with Icons */
+        .num-list {
+            list-style: none;
+            padding: 0;
+            margin: 16px 0;
+        }
+        .num-list li {
+            display: flex;
+            align-items: flex-start;
+            gap: 14px;
+            margin-bottom: 12px;
+            font-size: 0.7em;
+            line-height: 1.6;
+        }
+        .num-list .num {
+            flex-shrink: 0;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 28px;
+            height: 28px;
+            border-radius: 8px;
+            font-size: 0.85em;
+            font-weight: 700;
+            color: #fff;
+            background: var(--gradient-blue);
+        }
+        .num-list .num.green { background: var(--gradient-green); }
+        .num-list .num.purple { background: var(--gradient-purple); }
+
+        /* Image styling */
+        .reveal img {
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            box-shadow: var(--shadow-md);
+        }
+        .reveal img.no-border {
+            border: none;
+            box-shadow: none;
+        }
+
+        /* Two-column layout */
+        .two-col {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 32px;
+            align-items: start;
+        }
+        .two-col.col-60-40 {
+            grid-template-columns: 3fr 2fr;
+        }
+        .two-col.col-40-60 {
+            grid-template-columns: 2fr 3fr;
+        }
+
+        /* Step Cards - for evolution */
+        .step-flow {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin: 16px 0;
+            flex-wrap: wrap;
+        }
+        .step-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 12px 18px;
+            font-size: 0.6em;
+            font-weight: 500;
+            box-shadow: var(--shadow-sm);
+            text-align: center;
+        }
+        .step-card .step-icon { font-size: 1.4em; margin-bottom: 4px; }
+        .step-arrow {
+            font-size: 1.2em;
+            color: var(--accent-blue);
+            font-weight: 300;
+        }
+
+        /* Footer tag */
+        .slide-tag {
+            position: absolute;
+            top: 20px;
+            right: 50px;
+            font-size: 0.45em;
+            font-weight: 600;
+            padding: 4px 14px;
+            border-radius: 6px;
+            z-index: 10;
+        }
+        .slide-tag.part1 {
+            background: var(--accent-blue-bg);
+            color: var(--accent-blue);
+        }
+        .slide-tag.part2 {
+            background: var(--accent-green-bg);
+            color: var(--accent-green);
+        }
+
+        /* Reveal fragment custom animations */
+        .reveal .slides section .fragment.fade-up {
+            transform: translateY(20px);
+            opacity: 0;
+            transition: all 0.4s ease;
+        }
+        .reveal .slides section .fragment.fade-up.visible {
+            transform: translateY(0);
+            opacity: 1;
+        }
+
+        /* Progress bar color */
+        .reveal .progress { color: var(--accent-blue); height: 4px; }
+        .reveal .controls { color: var(--accent-blue); }
+
+        /* Slide number */
+        .reveal .slide-number {
+            background: transparent;
+            color: var(--text-muted);
+            font-size: 14px;
+            font-family: 'Inter', sans-serif;
+        }
+
+        /* End slide */
+        .slide-end {
+            display: flex !important;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center !important;
+            min-height: 100%;
+        }
+        .slide-end h2 {
+            font-size: 2.2em;
+            margin-bottom: 0.2em;
+        }
+        .slide-end .end-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: var(--accent-blue-bg);
+            color: var(--accent-blue);
+            font-size: 0.65em;
+            font-weight: 600;
+            padding: 10px 24px;
+            border-radius: 10px;
+            margin-top: 16px;
+            text-decoration: none;
+            transition: background 0.2s;
+        }
+        .slide-end .end-link:hover {
+            background: #DBEAFE;
+        }
+
+        /* Small text helper */
+        .small { font-size: 0.65em; }
+        .smaller { font-size: 0.55em; }
+        .muted { color: var(--text-muted); }
+        .center { text-align: center; }
+        .mt-1 { margin-top: 16px; }
+        .mt-2 { margin-top: 32px; }
+        .mb-1 { margin-bottom: 16px; }
+
+        /* Highlight span */
+        .hl-blue { color: var(--accent-blue); font-weight: 600; }
+        .hl-green { color: var(--accent-green); font-weight: 600; }
+        .hl-purple { color: var(--accent-purple); font-weight: 600; }
+        .hl-orange { color: var(--accent-orange); font-weight: 600; }
+
+        /* Compact list for feature listing */
+        .compact-list {
+            list-style: none;
+            padding: 0;
+            margin: 12px 0;
+            columns: 2;
+            column-gap: 24px;
+        }
+        .compact-list li {
+            font-size: 0.6em;
+            padding: 6px 0;
+            border-bottom: 1px solid var(--border-color);
+            break-inside: avoid;
+        }
+        .compact-list li::before {
+            content: '→ ';
+            color: var(--accent-blue);
+            font-weight: 600;
+        }
+
+        /* Quote style */
+        .reveal blockquote {
+            background: var(--bg-card);
+            border-left: 4px solid var(--accent-blue);
+            border-radius: 0 10px 10px 0;
+            padding: 16px 24px;
+            margin: 16px 0;
+            box-shadow: var(--shadow-sm);
+            font-style: normal;
+            width: auto;
+        }
+        .reveal blockquote p {
+            font-size: 0.8em;
+            color: var(--text-secondary);
+        }
+
+        /* Table styles */
+        .reveal table {
+            border-collapse: separate;
+            border-spacing: 0;
+            width: 100%;
+            font-size: 0.6em;
+            background: var(--bg-card);
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: var(--shadow-sm);
+            border: 1px solid var(--border-color);
+        }
+        .reveal table th {
+            background: var(--bg-secondary);
+            font-weight: 600;
+            color: var(--text-primary);
+            padding: 12px 16px;
+            text-align: left;
+            border-bottom: 2px solid var(--border-color);
+        }
+        .reveal table td {
+            padding: 10px 16px;
+            border-bottom: 1px solid var(--border-color);
+            color: var(--text-secondary);
+        }
+        .reveal table tr:last-child td {
+            border-bottom: none;
+        }
+
+        /* Methodology layers */
+        .method-layer {
+            display: flex;
+            align-items: stretch;
+            gap: 12px;
+            margin-bottom: 10px;
+        }
+        .method-layer .layer-label {
+            flex-shrink: 0;
+            width: 100px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.55em;
+            font-weight: 700;
+            color: #fff;
+            border-radius: 8px;
+            padding: 8px;
+            text-align: center;
+        }
+        .method-layer .layer-content {
+            flex: 1;
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 10px 16px;
+            font-size: 0.55em;
+            color: var(--text-secondary);
+            line-height: 1.6;
+        }
+    </style>
+</head>
+<body>
+    <div class="reveal">
+        <div class="slides">
+
+            <!-- ==================== COVER ==================== -->
+            <section class="slide-cover">
+                <div class="cover-badge">🚀 TECH TALK</div>
+                <h1>如何做一个 Claude Code？</h1>
+                <p class="subtitle">从 190 行代码到 AI-native 方法论</p>
+                <p class="author" style="margin-bottom: 0.6em;">
+                    <span>kirineko</span> · Python Developer · AI Builder
+                </p>
+                <div style="display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; margin-top: 8px;">
+                    <a href="https://github.com/kirineko/simple_agent" target="_blank" style="display: inline-flex; align-items: center; gap: 6px; background: var(--accent-blue-bg); color: var(--accent-blue); font-size: 0.5em; font-weight: 600; padding: 8px 18px; border-radius: 8px; text-decoration: none;">
+                        📦 github.com/kirineko/simple_agent
+                    </a>
+                    <a href="https://deepy.kirineko.tech/" target="_blank" style="display: inline-flex; align-items: center; gap: 6px; background: var(--accent-green-bg); color: var(--accent-green); font-size: 0.5em; font-weight: 600; padding: 8px 18px; border-radius: 8px; text-decoration: none;">
+                        🚀 deepy.kirineko.tech
+                    </a>
+                </div>
+            </section>
+
+            <!-- ==================== PART 1 DIVIDER ==================== -->
+            <section class="slide-section">
+                <div class="section-number blue">01</div>
+                <h2>从 0 到 1</h2>
+                <p class="section-desc">从 190 行代码说起，理解 Agent 的本质</p>
+            </section>
+
+            <!-- ==================== SLIDE: 起点 ==================== -->
+            <section>
+                <span class="slide-tag part1">Part 1 · 从 0 到 1</span>
+                <h2>💡 起点</h2>
+                <div class="callout" style="margin-top: 28px;">
+                    <div class="callout-title" style="font-size: 0.85em;">Claude Code 拥有几十万行代码</div>
+                    <div class="callout-body" style="font-size: 0.75em;">
+                        但其核心原理，可以用 <strong style="color: var(--accent-blue);">190 行 Python</strong> 实现<br>
+                        且 <strong style="color: var(--accent-green);">无需任何第三方依赖</strong>
+                    </div>
+                </div>
+                <div class="fragment fade-up" style="margin-top: 36px;">
+                    <div class="formula-box">
+                        <span class="f-eq">Agent</span>
+                        <span class="f-op">=</span>
+                        <span class="f-model">Model</span>
+                        <span class="f-op">+</span>
+                        <span class="f-tools">Tools</span>
+                        <span class="f-op">+</span>
+                        <span class="f-context">Context</span>
+                    </div>
+                    <p class="small muted center" style="margin-top: 12px;">理解这个公式，就理解了所有 Agent 产品的底层架构</p>
+                </div>
+            </section>
+
+            <!-- ==================== SLIDE: 时间线 ==================== -->
+            <section>
+                <span class="slide-tag part1">Part 1 · 从 0 到 1</span>
+                <h2>📅 技术演进</h2>
+                <div class="two-col col-60-40">
+                    <div>
+                        <ul class="timeline">
+                            <li class="timeline-item fragment fade-up">
+                                <span class="t-year">2022</span>
+                                <div class="t-desc">ChatGPT 发布，LLM 开始流行</div>
+                            </li>
+                            <li class="timeline-item fragment fade-up">
+                                <span class="t-year">2023</span>
+                                <div class="t-desc">OpenAI API · Structured Output · <strong>Function Call</strong></div>
+                            </li>
+                            <li class="timeline-item fragment fade-up">
+                                <span class="t-year">2024</span>
+                                <div class="t-desc">MCP（Model Context Protocol）</div>
+                            </li>
+                            <li class="timeline-item fragment fade-up">
+                                <span class="t-year" style="color: var(--accent-green);">2025</span>
+                                <div class="t-desc">Skills · Agent 生态爆发</div>
+                            </li>
+                        </ul>
+                    </div>
+                    <div class="fragment fade-up">
+                        <div class="callout green" style="margin-top: 20px;">
+                            <div class="callout-title">💡 核心洞察</div>
+                            <div class="callout-body">
+                                无论是 <strong>MCP</strong> 还是 <strong>Skills</strong>，本质仍是 <span class="hl-green">Function Call</span> —— 让大模型调用外部工具，以获得可执行能力
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ==================== SLIDE: 上下文工程 ==================== -->
+            <section>
+                <span class="slide-tag part1">Part 1 · 从 0 到 1</span>
+                <h2>🧠 上下文工程是核心</h2>
+                <div class="fragment fade-up">
+                    <div class="callout purple" style="margin-top: 16px;">
+                        <div class="callout-title">如何让 LLM 更好地、更准确地调用工具？</div>
+                        <div class="callout-body">
+                            Prompt → <strong>Prompt Engineering</strong> = 为 LLM 提供更好更准确的 <span class="hl-purple">上下文 (Context)</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="fragment fade-up mt-2">
+                    <div style="background: var(--bg-card); border: 2px solid var(--accent-blue); border-radius: 14px; padding: 24px 28px; box-shadow: var(--shadow-md); text-align: center;">
+                        <p style="font-size: 0.72em; color: var(--text-primary); margin: 0; line-height: 1.8;">
+                            构建智能体的核心任务：<br>
+                            围绕 <span class="hl-blue">LLM</span> 与 <span class="hl-green">Tools</span> 构建高质量的 <span class="hl-purple">上下文工程 (Context)</span><br>
+                            从而提升 Function Call 的效果
+                        </p>
+                    </div>
+                </div>
+                <div class="fragment fade-up mt-1">
+                    <p class="small muted center">只要定义好模型与工具，并构建合适的上下文环境，就能实现一个智能体，并让它实现<strong>自举、持续完善与迭代</strong></p>
+                </div>
+            </section>
+
+            <!-- ==================== SLIDE: 代码总览 ==================== -->
+            <section>
+                <span class="slide-tag part1">Part 1 · 从 0 到 1</span>
+                <h2>📦 190 行代码 · 总览</h2>
+                <p class="small muted">nanocode.py — 零第三方依赖的最小 Coding Agent · <a href="https://github.com/kirineko/simple_agent" target="_blank">github.com/kirineko/simple_agent</a></p>
+                <div class="card-grid cols-3 mt-1">
+                    <div class="card fragment fade-up">
+                        <div class="card-icon">🤖</div>
+                        <div class="card-title">Model</div>
+                        <div class="card-desc">
+                            <code style="font-size: 0.9em;">call_api()</code><br>
+                            调用 LLM API，发送消息与工具描述
+                        </div>
+                    </div>
+                    <div class="card fragment fade-up">
+                        <div class="card-icon">🔧</div>
+                        <div class="card-title">Tools</div>
+                        <div class="card-desc">
+                            <code style="font-size: 0.9em;">bash()</code><br>
+                            执行 Shell 命令，获取输出结果
+                        </div>
+                    </div>
+                    <div class="card fragment fade-up">
+                        <div class="card-icon">📋</div>
+                        <div class="card-title">Context</div>
+                        <div class="card-desc">
+                            <code style="font-size: 0.9em;">make_schema()</code><br>
+                            将工具描述转为 JSON Schema
+                        </div>
+                    </div>
+                </div>
+                <div class="fragment fade-up mt-1">
+                    <p class="small center" style="color: var(--accent-blue);">
+                        ➕ <strong>Agent Loop</strong>：循环调用 API → 解析响应 → 执行工具 → 回填结果
+                    </p>
+                </div>
+            </section>
+
+            <!-- ==================== SLIDE: Model 代码 ==================== -->
+            <section>
+                <span class="slide-tag part1">Part 1 · 从 0 到 1</span>
+                <h2><span class="hl-blue">🤖 Model</span> — LLM API 调用</h2>
+                <pre class="wide"><code class="language-python" data-trim data-noescape>
+# 只需要两个配置：API 地址和模型名称
+API_URL = "https://api.z.ai/api/anthropic/v1/messages"
+MODEL = os.environ.get("MODEL", "glm-5.2")
+
+def call_api(messages, system_prompt):
+    request = urllib.request.Request(
+        API_URL,
+        data=json.dumps({
+            "model": MODEL,              # 使用哪个大模型
+            "max_tokens": 8192,           # 最大输出 token 数
+            "system": system_prompt,      # 系统提示词 → 定义角色
+            "messages": messages,         # 对话历史 → 多轮上下文
+            "tools": make_schema(),       # ⭐ 工具描述 → 告诉 LLM 有哪些工具可用
+        }).encode(),
+        headers={
+            "Content-Type": "application/json",
+            "anthropic-version": "2023-06-01",  # Anthropic 协议版本
+            "x-api-key": ZHIPU_API_KEY,
+        },
+    )
+    response = urllib.request.urlopen(request)  # 发送请求
+    return json.loads(response.read())          # 解析 JSON 响应
+                </code></pre>
+                <div style="display: flex; align-items: center; gap: 12px; margin-top: 8px;">
+                    <span class="tag tag-blue">关键点</span>
+                    <span class="small muted">只用 <code>urllib</code> 标准库，零第三方依赖 · <code>tools</code> 字段将工具描述作为上下文传给 LLM</span>
+                </div>
+            </section>
+
+            <!-- ==================== SLIDE: Tools 代码 ==================== -->
+            <section>
+                <span class="slide-tag part1">Part 1 · 从 0 到 1</span>
+                <h2><span class="hl-green">🔧 Tools</span> — Bash 工具实现</h2>
+                <pre class="wide"><code class="language-python" data-trim data-noescape>
+def bash(args):
+    """执行 shell 命令并实时输出结果"""
+    proc = subprocess.Popen(
+        args["cmd"],            # LLM 传入的命令字符串
+        shell=True,             # 通过 shell 执行
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,  # 合并 stderr 到 stdout
+        text=True,
+    )
+    output_lines = []
+    try:
+        while True:
+            line = proc.stdout.readline()     # 逐行读取输出
+            if not line and proc.poll() is not None:
+                break                         # 进程结束
+            if line:
+                print(f"  │ {line.rstrip()}", flush=True)  # 实时显示
+                output_lines.append(line)
+        proc.wait(timeout=30)                 # 最多等 30 秒
+    except subprocess.TimeoutExpired:
+        proc.kill()                           # 超时强制终止
+        output_lines.append("\n(timed out after 30s)")
+    return "".join(output_lines).strip() or "(empty)"  # 返回结果给 LLM
+                </code></pre>
+                <div style="display: flex; align-items: center; gap: 12px; margin-top: 8px;">
+                    <span class="tag tag-green">核心理念</span>
+                    <span class="small muted">一个 bash 工具 = 一切皆有可能（<code>ls</code> 读文件、<code>cat</code> 写文件、<code>curl</code> 网络请求…）</span>
+                </div>
+            </section>
+
+            <!-- ==================== SLIDE: Context 代码 ==================== -->
+            <section>
+                <span class="slide-tag part1">Part 1 · 从 0 到 1</span>
+                <h2 style="margin-bottom: 0.3em;"><span class="hl-purple">📋 Context</span> — 工具注册与 Schema 生成</h2>
+                <div class="two-col" style="gap: 18px;">
+                    <div>
+                        <h3 style="font-size: 0.6em; margin-bottom: 2px;">Python 定义（输入）</h3>
+                        <pre style="font-size: 0.50em; margin: 6px 0;"><code class="language-python" data-trim data-noescape style="padding: 10px 16px; line-height: 1.32; max-height: 600px;">
+# 工具注册表：名称 → (描述, 参数, 函数)
+TOOLS = {
+    "bash": (
+        "Run shell command",
+        {"cmd": "string"},
+        bash,
+    ),
+}
+def make_schema():
+    """将 TOOLS 转为 JSON Schema"""
+    result = []
+    for name, (desc, params, _fn) in TOOLS.items():
+        props, req = {}, []
+        for pname, ptype in params.items():
+            props[pname] = {"type": ptype.rstrip("?")}
+            if not ptype.endswith("?"):
+                req.append(pname)
+        result.append({
+            "name": name,
+            "description": desc,
+            "input_schema": {
+                "type": "object",
+                "properties": props,
+                "required": req,
+            },
+        })
+    return result  # ← 传给 call_api() 的 tools 字段
+                        </code></pre>
+                    </div>
+                    <div>
+                        <h3 style="font-size: 0.6em; margin-bottom: 2px;">生成的 JSON Schema（输出）→ 传给 LLM</h3>
+                        <pre style="font-size: 0.50em; margin: 6px 0;"><code class="language-json" data-trim data-noescape style="padding: 10px 16px; line-height: 1.32; max-height: 600px;">
+// make_schema() 的输出 → call_api() 的 tools 字段
+[
+  {
+    "name": "bash",
+    "description": "Run shell command",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "cmd": {
+          "type": "string"
+        }
+      },
+      "required": ["cmd"]
+    }
+  }
+]
+// LLM 看到这个 Schema 后就「知道」
+// 可以调用 bash，需要传入 cmd 参数
+                        </code></pre>
+                        <div class="callout purple" style="margin-top: 6px; padding: 10px 14px;">
+                            <div class="callout-body" style="font-size: 0.52em;">
+                                💡 <strong>这就是上下文工程</strong>：把工具能力「翻译」成 LLM 能理解的语言
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ==================== SLIDE: Agent Loop ==================== -->
+            <section>
+                <span class="slide-tag part1">Part 1 · 从 0 到 1</span>
+                <h2>🔄 Agent Loop — 核心循环</h2>
+                <div class="two-col" style="grid-template-columns: 45fr 55fr; gap: 20px;">
+                    <div>
+                        <pre style="font-size: 0.50em; margin: 0;"><code class="language-python" data-trim data-noescape style="padding: 10px 16px; line-height: 1.32; max-height: 600px;">
+# Agent Loop：循环直到 LLM 不再调用工具
+while True:
+    # 1️⃣ 请求 LLM
+    response = call_api(messages, system_prompt)
+    content_blocks = response["content"]
+    tool_results = []
+
+    for block in content_blocks:
+        # 2️⃣ 输出文本回复
+        if block["type"] == "text":
+            print(block["text"])
+
+        # 3️⃣ 执行工具调用
+        if block["type"] == "tool_use":
+            result = run_tool(
+                block["name"], block["input"]
+            )
+            tool_results.append({
+                "type": "tool_result",
+                "tool_use_id": block["id"],
+                "content": result,
+            })
+
+    # 4️⃣ 保存 LLM 回复到历史
+    messages.append({
+        "role": "assistant",
+        "content": content_blocks
+    })
+
+    # 5️⃣ 判断是否继续循环
+    if not tool_results:
+        break  # 无工具调用 → 结束 ✅
+
+    # 6️⃣ 工具结果回填，继续下一轮
+    messages.append({
+        "role": "user",
+        "content": tool_results
+    })
+                        </code></pre>
+                    </div>
+                    <div style="display: flex; flex-direction: column; justify-content: center;">
+                        <img src="./assets/agent-loop-diagram.png" alt="Agent Loop 流程图" class="no-border" style="width: 100%; border: none; box-shadow: none;">
+                        <div style="display: flex; align-items: center; gap: 10px; margin-top: 12px;">
+                            <span class="tag tag-blue">循环终止</span>
+                            <span class="smaller muted">当 LLM 回复中不包含 <code>tool_use</code> 时，循环结束</span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ==================== SLIDE: 自演化 Intro ==================== -->
+            <section>
+                <span class="slide-tag part1">Part 1 · 从 0 到 1</span>
+                <h2>🧬 Agent 的自演化</h2>
+                <div class="callout green" style="margin-top: 12px;">
+                    <div class="callout-title">核心洞察</div>
+                    <div class="callout-body">
+                        只要构建好 <strong>Model + Tools + Context + Agent Loop</strong> 的基本框架，就拥有了一个最小智能体。<br>
+                        它可以通过 bash 工具执行 shell 命令，从而实现 <span class="hl-green">文件读写、功能扩展与自举</span>。
+                    </div>
+                </div>
+                <h3 style="font-size: 0.7em; margin-top: 20px;">让 Agent 自己扩展自己 👇</h3>
+                <div class="step-flow" style="margin-top: 8px;">
+                    <div class="step-card fragment fade-up" style="flex: 1;">
+                        <div class="step-icon">📁</div>
+                        <div>添加<strong>文件操作</strong>工具</div>
+                    </div>
+                    <span class="step-arrow fragment fade-up">→</span>
+                    <div class="step-card fragment fade-up" style="flex: 1;">
+                        <div class="step-icon">🟨</div>
+                        <div>生成 <strong>JS 版本</strong></div>
+                    </div>
+                    <span class="step-arrow fragment fade-up">→</span>
+                    <div class="step-card fragment fade-up" style="flex: 1;">
+                        <div class="step-icon">🔍</div>
+                        <div>添加 <strong>WebSearch</strong></div>
+                    </div>
+                    <span class="step-arrow fragment fade-up">→</span>
+                    <div class="step-card fragment fade-up" style="flex: 1;">
+                        <div class="step-icon">🐙</div>
+                        <div>添加 <strong>GitHub CLI</strong></div>
+                    </div>
+                </div>
+                <div class="fragment fade-up" style="margin-top: 16px;">
+                    <div class="callout" style="border-left-color: var(--accent-purple); padding: 12px 18px;">
+                        <div class="callout-body" style="font-size: 0.58em;">
+                            ⚡ 以上每一步都是<strong>用自然语言指令让 Agent 自己编写代码完成的</strong> —— 这就是「自举」
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ==================== SLIDE: 自演化演示 ==================== -->
+            <section>
+                <span class="slide-tag part1">Part 1 · 从 0 到 1</span>
+                <h2>🎯 自演化 · 实际演示</h2>
+                <div class="two-col" style="margin-top: 12px;">
+                    <div>
+                        <h3 style="font-size: 0.65em; margin-bottom: 8px;">自演化指令</h3>
+                        <div class="card" style="margin-bottom: 8px; padding: 12px 16px;">
+                            <div style="display: flex; align-items: flex-start; gap: 10px;">
+                                <span class="tag tag-blue" style="flex-shrink: 0;">1</span>
+                                <span style="font-size: 0.52em; line-height: 1.5;">我在做一个最小的 Coding Agent：nanocode.py，现在请帮我添加<strong>文件操作工具</strong></span>
+                            </div>
+                        </div>
+                        <div class="card" style="margin-bottom: 8px; padding: 12px 16px;">
+                            <div style="display: flex; align-items: flex-start; gap: 10px;">
+                                <span class="tag tag-green" style="flex-shrink: 0;">2</span>
+                                <span style="font-size: 0.52em; line-height: 1.5;">把 nanocode.py 写成一个 <strong>JS 版本</strong>：nanocode.js</span>
+                            </div>
+                        </div>
+                        <div class="card" style="margin-bottom: 8px; padding: 12px 16px;">
+                            <div style="display: flex; align-items: flex-start; gap: 10px;">
+                                <span class="tag tag-purple" style="flex-shrink: 0;">3</span>
+                                <span style="font-size: 0.52em; line-height: 1.5;">给 nanocode.py 加上 <strong>WebSearch</strong> 和 <strong>WebFetch</strong> 工具，可使用服务：https://s.kirineko.tech/</span>
+                            </div>
+                        </div>
+                        <div class="card" style="margin-bottom: 8px; padding: 12px 16px;">
+                            <div style="display: flex; align-items: flex-start; gap: 10px;">
+                                <span class="tag tag-orange" style="flex-shrink: 0;">4</span>
+                                <span style="font-size: 0.52em; line-height: 1.5;">帮我为 nanocode.py 添加一个 <strong>gh tools</strong>，可以执行 GitHub CLI 命令</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div>
+                        <h3 style="font-size: 0.65em; margin-bottom: 8px;">🎬 Live Demo — 验证效果</h3>
+                        <div class="card fragment fade-up" style="margin-bottom: 8px; padding: 12px 16px; border-left: 3px solid var(--accent-blue);">
+                            <div style="font-size: 0.52em; line-height: 1.5;">
+                                🔍 最新的 <strong>Python 3.14</strong> 有什么新特性？
+                            </div>
+                        </div>
+                        <div class="card fragment fade-up" style="margin-bottom: 8px; padding: 12px 16px; border-left: 3px solid var(--accent-green);">
+                            <div style="font-size: 0.52em; line-height: 1.5;">
+                                📋 看看 <strong>kirineko/simple_agent</strong> 有哪些 Issue？
+                            </div>
+                        </div>
+                        <div class="card fragment fade-up" style="margin-bottom: 8px; padding: 12px 16px; border-left: 3px solid var(--accent-purple);">
+                            <div style="font-size: 0.52em; line-height: 1.5;">
+                                ✍️ 给仓库 <strong>kirineko/simple_agent</strong> 提个 Issue，打个招呼即可
+                            </div>
+                        </div>
+                        <div class="card fragment fade-up" style="margin-bottom: 8px; padding: 12px 16px; border-left: 3px solid var(--accent-orange);">
+                            <div style="font-size: 0.52em; line-height: 1.5;">
+                                🚀 给仓库 <strong>kirineko/simple_agent</strong> 提个 PR，把当前新增功能提交一下
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ==================== PART 2 DIVIDER ==================== -->
+            <section class="slide-section">
+                <div class="section-number green">02</div>
+                <h2>从 1 到 10</h2>
+                <p class="section-desc">打磨并完善我们的 Agent<br>AI-native = Taste + 方法论</p>
+            </section>
+
+            <!-- ==================== SLIDE: 引出问题 ==================== -->
+            <section>
+                <span class="slide-tag part2">Part 2 · 从 1 到 10</span>
+                <h2>🤔 这就做好了 Claude Code 吗？</h2>
+                <div class="callout" style="border-left-color: var(--accent-orange); margin-top: 20px;">
+                    <div class="callout-body" style="font-size: 0.72em; line-height: 1.8;">
+                        经过 Part 1 的演示，我们拥有了一个能<strong>自演化</strong>的最小 Agent<br>
+                        但距离一个<strong>可用的产品</strong>，显然还差很多
+                    </div>
+                </div>
+                <div class="fragment fade-up mt-2">
+                    <div class="formula-box">
+                        <span class="f-model">Model</span>
+                        <span class="f-op">+</span>
+                        <span class="f-tools">Harness</span>
+                        <span class="f-op">=</span>
+                        <span class="f-eq">Agent Product</span>
+                    </div>
+                    <p class="small muted center mt-1">Harness = 围绕 Model 构建的一切工程能力（也就是从 1 到 10 要做的事）</p>
+                </div>
+            </section>
+
+            <!-- ==================== SLIDE: Deepy 演示发现需求 ==================== -->
+            <section>
+                <span class="slide-tag part2">Part 2 · 从 1 到 10</span>
+                <h2>🎬 用 Deepy 来感受：还差什么？</h2>
+                <p class="small muted">通过实际体验更完整的 Agent 产品（ <a href="https://deepy.kirineko.tech/" target="_blank">deepy.kirineko.tech</a> ），发现从 1 到 10 的距离</p>
+                <div class="card-grid cols-2" style="margin-top: 16px;">
+                    <div class="card fragment fade-up" style="border-top: 3px solid var(--accent-blue);">
+                        <div class="card-title" style="font-size: 0.65em;">🧠 核心能力</div>
+                        <div class="card-desc" style="line-height: 1.8;">
+                            → 会话历史（Memory）<br>
+                            → 上下文管理（Compact / Cache）<br>
+                            → Rules：AGENTS.md / CLAUDE.md
+                        </div>
+                    </div>
+                    <div class="card fragment fade-up" style="border-top: 3px solid var(--accent-green);">
+                        <div class="card-title" style="font-size: 0.65em;">🔌 能力增强</div>
+                        <div class="card-desc" style="line-height: 1.8;">
+                            → 模型选择（Provider）<br>
+                            → 工具增强（Todo Plan / AskUser）<br>
+                            → 生态：MCP / Skills / Subagent
+                        </div>
+                    </div>
+                    <div class="card fragment fade-up" style="border-top: 3px solid var(--accent-purple);">
+                        <div class="card-title" style="font-size: 0.65em;">🎨 用户体验</div>
+                        <div class="card-desc" style="line-height: 1.8;">
+                            → UI：ESC 取消 / Diff 查看 / 提示词推荐<br>
+                            → 多模态：图片上传与理解
+                        </div>
+                    </div>
+                    <div class="card fragment fade-up" style="border-top: 3px solid var(--accent-orange);">
+                        <div class="card-title" style="font-size: 0.65em;">⚙️ 工程保障</div>
+                        <div class="card-desc" style="line-height: 1.8;">
+                            → 后台任务管理<br>
+                            → 权限审计（Audit）<br>
+                            → Hooks / Multi-Agent
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ==================== SLIDE: 产品品味 ==================== -->
+            <section>
+                <span class="slide-tag part2">Part 2 · 从 1 到 10</span>
+                <h2>🎨 做什么？— 产品品味</h2>
+                <div class="callout orange" style="margin-top: 16px;">
+                    <div class="callout-title" style="font-size: 0.8em;">在 AI Builder 时代，核心竞争力 = 产品品味</div>
+                    <div class="callout-body" style="font-size: 0.68em; line-height: 1.8;">
+                        能够<strong>有意识地理解产品需求</strong>，知道用户真正需要什么<br>
+                        不是「<span style="text-decoration: line-through; color: var(--text-muted);">有这个功能就行了</span>」，而是要关注 <strong>用户体验</strong>、<strong>交互设计</strong>、<strong>每一个细节</strong>
+                    </div>
+                </div>
+                <div class="fragment fade-up">
+                    <h3 style="font-size: 0.65em; margin-top: 16px; margin-bottom: 8px;">🧭 如何培养产品品味？</h3>
+                    <div class="card-grid cols-3">
+                        <div class="card">
+                            <div class="card-icon">📖</div>
+                            <div class="card-title">看文档</div>
+                            <div class="card-desc">
+                                多看 Claude Code 文档<br>
+                                <a href="https://code.claude.com/docs" style="font-size: 0.85em;">code.claude.com/docs</a>
+                            </div>
+                        </div>
+                        <div class="card">
+                            <div class="card-icon">🛠️</div>
+                            <div class="card-title">多用工具</div>
+                            <div class="card-desc">
+                                Claude Code · Codex<br>
+                                OpenCode · ZCode
+                            </div>
+                        </div>
+                        <div class="card">
+                            <div class="card-icon">👀</div>
+                            <div class="card-title">看招聘需求</div>
+                            <div class="card-desc">
+                                看看 DeepSeek 对<br>
+                                Agent 岗位的要求
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="fragment fade-up mt-1 center">
+                    <img src="./assets/deepseek.png" alt="DeepSeek Agent 招聘需求" style="max-width: 80%; border-radius: 10px;">
+                </div>
+            </section>
+
+            <!-- ==================== SLIDE: 技术品味 ==================== -->
+            <section>
+                <span class="slide-tag part2">Part 2 · 从 1 到 10</span>
+                <h2>⚙️ 用什么做？— 技术品味</h2>
+                
+                <div class="card-grid cols-2" style="margin-top: 14px; gap: 14px;">
+                    <div class="card" style="padding: 14px 18px; border-left: 3px solid var(--accent-blue);">
+                        <div class="card-title" style="font-size: 0.6em; margin-bottom: 4px;">💡 提问思考 (1)</div>
+                        <div class="card-desc" style="font-size: 0.55em; line-height: 1.5; font-weight: 500;">
+                            Nous Research 的 <strong>Hermes Agent</strong> 是用什么语言写的？
+                        </div>
+                    </div>
+                    <div class="card" style="padding: 14px 18px; border-left: 3px solid var(--accent-green);">
+                        <div class="card-title" style="font-size: 0.6em; margin-bottom: 4px;">💡 提问思考 (2)</div>
+                        <div class="card-desc" style="font-size: 0.55em; line-height: 1.5; font-weight: 500;">
+                            支持多端桌面伴侣的 <strong>OpenClaw</strong> 又是用什么语言写的？
+                        </div>
+                    </div>
+                </div>
+
+                <table style="margin-top: 20px; font-size: 0.5em;">
+                    <thead>
+                        <tr>
+                            <th>语言</th>
+                            <th>主流框架 / 库</th>
+                            <th>适用场景</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr class="fragment fade-up">
+                            <td><span class="tag tag-blue">Python</span></td>
+                            <td>LangChain · DeepAgents · OpenAI Agents SDK · Pydantic AI</td>
+                            <td>快速原型、大模型生态整合、复杂推理算法</td>
+                        </tr>
+                        <tr class="fragment fade-up">
+                            <td><span class="tag tag-green">TypeScript</span></td>
+                            <td>pi-agent · Ink · LangChain · OpenAI Agents SDK</td>
+                            <td>全栈一体化、终端交互式 UI（TUI）、实时异步 I/O</td>
+                        </tr>
+                        <tr class="fragment fade-up">
+                            <td><span class="tag tag-orange">Go / Rust</span></td>
+                            <td>Eino (Go) · Rig / Swiftide (Rust)</td>
+                            <td>系统级高并发、超低延迟运行时、边缘侧小型化部署</td>
+                        </tr>
+                    </tbody>
+                </table>
+                
+                <div class="fragment fade-up mt-2">
+                    <div class="callout purple" style="padding: 10px 14px;">
+                        <div class="callout-title" style="font-size: 0.6em;">💡 深度思考：如何选择适合的框架？</div>
+                        <div class="callout-body" style="font-size: 0.55em; line-height: 1.5;">
+                            不要为了用框架而用框架，而是要评估其解决的<strong>核心痛点</strong>：<br>
+                            - <strong>工程级能力</strong>：需要强约束（如 Pydantic AI 类型校验）还是高自由度（如 LangChain 胶水层）？<br>
+                            - <strong>基础支撑</strong>：是否内置成熟的 Agent Loop 错误退避、会话持久化与 Trace 审计分析？<br>
+                            - <strong>性能敏感度</strong>：针对大规模并发或端侧设备，Rust (Rig) 和 Go 具备原生内存与速度优势。
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ==================== SLIDE: AI-native 方法论 ==================== -->
+            <section>
+                <span class="slide-tag part2">Part 2 · 从 1 到 10</span>
+                <h2>🚀 怎样做？— AI-native 方法论</h2>
+                <p class="small muted">有了产品品味和技术品味，还需要一套 AI-native 的工作方法</p>
+
+                <div style="margin-top: 10px;">
+                    <div class="method-layer fragment fade-up">
+                        <div class="layer-label" style="background: var(--gradient-blue);">工具层</div>
+                        <div class="layer-content">
+                            Claude Code · Codex · Cursor · OpenCode · ZCode 等 AI 编程工具
+                        </div>
+                    </div>
+                    <div class="method-layer fragment fade-up">
+                        <div class="layer-label" style="background: var(--gradient-green);">需求规划</div>
+                        <div class="layer-content">
+                            <strong>opsx 方法</strong> (explore → propose → apply → archive) 规范需求生命周期
+                        </div>
+                    </div>
+                    <div class="method-layer fragment fade-up">
+                        <div class="layer-label" style="background: var(--gradient-purple);">规则约束</div>
+                        <div class="layer-content">
+                            <strong>AGENTS.md / CLAUDE.md / .rules</strong>：在开发前对齐逻辑，约束 LLM 行为
+                        </div>
+                    </div>
+                    <div class="method-layer fragment fade-up">
+                        <div class="layer-label" style="background: linear-gradient(135deg, #F59E0B, #D97706);">代码审查</div>
+                        <div class="layer-content">
+                            <strong>/review-bugbot · /codex:review · /simplify</strong> (体现为 Subagent) 对 Diff 进行自我审查与重构
+                        </div>
+                    </div>
+                    <div class="method-layer fragment fade-up">
+                        <div class="layer-label" style="background: linear-gradient(135deg, #EA580C, #F97316);">开发与测试</div>
+                        <div class="layer-content">
+                            <strong>/goal</strong> 驱动长程任务 · <strong>MCP (Playwright MCP)</strong> 驱动自动化测试与结果验证
+                        </div>
+                    </div>
+                    <div class="method-layer fragment fade-up">
+                        <div class="layer-label" style="background: linear-gradient(135deg, #DB2777, #EC4899);">CI/CD 流程</div>
+                        <div class="layer-content">
+                            结合 <strong>GitHub Actions</strong> 自动化测试、编译和发版流程
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ==================== SLIDE: 需求与任务管理 ==================== -->
+            <section>
+                <span class="slide-tag part2">Part 2 · 从 1 到 10</span>
+                <h2>📋 需求与任务管理 — opsx 任务生命周期</h2>
+                <div class="callout" style="border-left-color: var(--accent-green); margin-top: 14px;">
+                    <div class="callout-title" style="font-size: 0.75em;">如何避免 Agent 执行任务时逻辑混乱？</div>
+                    <div class="callout-body" style="font-size: 0.65em; line-height: 1.6;">
+                        通过 <strong>opsx 标准化生命周期</strong> 定义需求，使 Agent 在每一步都有明确的子目标与输出。
+                    </div>
+                </div>
+                <div class="card-grid cols-4" style="margin-top: 24px; gap: 14px;">
+                    <div class="card fragment fade-up" style="border-top: 3px solid var(--accent-blue); padding: 18px 16px; min-height: 200px;">
+                        <div class="card-title" style="font-size: 0.68em; margin-bottom: 8px;">🔍 1. opsx:explore</div>
+                        <div class="card-desc" style="font-size: 0.52em; line-height: 1.6; color: var(--text-secondary);">
+                            探索代码库，研究文件依赖关系、架构规范和接口调用。
+                        </div>
+                    </div>
+                    <div class="card fragment fade-up" style="border-top: 3px solid var(--accent-green); padding: 18px 16px; min-height: 200px;">
+                        <div class="card-title" style="font-size: 0.68em; margin-bottom: 8px;">💡 2. opsx:propose</div>
+                        <div class="card-desc" style="font-size: 0.52em; line-height: 1.6; color: var(--text-secondary);">
+                            撰写并提报修改方案，主动请求开发人员进行双重对齐。
+                        </div>
+                    </div>
+                    <div class="card fragment fade-up" style="border-top: 3px solid var(--accent-purple); padding: 18px 16px; min-height: 200px;">
+                        <div class="card-title" style="font-size: 0.68em; margin-bottom: 8px;">💻 3. opsx:apply</div>
+                        <div class="card-desc" style="font-size: 0.52em; line-height: 1.6; color: var(--text-secondary);">
+                            启动 Agent 进行编码，实施代码修改，并在本地运行编译构建。
+                        </div>
+                    </div>
+                    <div class="card fragment fade-up" style="border-top: 3px solid var(--accent-orange); padding: 18px 16px; min-height: 200px;">
+                        <div class="card-title" style="font-size: 0.68em; margin-bottom: 8px;">📦 4. opsx:archive</div>
+                        <div class="card-desc" style="font-size: 0.52em; line-height: 1.6; color: var(--text-secondary);">
+                            修改通过后更新 spec 文档，完成任务记录并提交代码。
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ==================== SLIDE: 规则约束阶段 ==================== -->
+            <section>
+                <span class="slide-tag part2">Part 2 · 从 1 到 10</span>
+                <h2>📝 规则约束阶段 — 开发前的对齐与护栏</h2>
+                <div class="callout" style="border-left-color: var(--accent-purple); margin-top: 16px;">
+                    <div class="callout-title" style="font-size: 0.8em;">为什么规则约束必须先于开发？</div>
+                    <div class="callout-body" style="font-size: 0.68em; line-height: 1.7;">
+                        如果不设定规则，LLM 会按照自己的偏好编写代码（如引入不需要的依赖、改乱命名风格）。<br>
+                        必须在开发开始前，通过规则文件定义边界，控制 LLM 行为。
+                    </div>
+                </div>
+                <div class="card-grid cols-2" style="margin-top: 20px; gap: 16px;">
+                    <div class="card fragment fade-up" style="border-top: 3px solid var(--accent-blue); padding: 20px 24px; min-height: 220px;">
+                        <div class="card-title" style="font-size: 0.65em; margin-bottom: 8px;">🛡️ 护栏设定 (AGENTS.md / CLAUDE.md)</div>
+                        <div class="card-desc" style="font-size: 0.55em; line-height: 1.7; color: var(--text-secondary);">
+                            - 限制 Agent 只能使用特定版本的命令 and 工具库<br>
+                            - 明确项目约定的代码风格、命名规范以及测试执行方式<br>
+                            - 规定提交 Commit 的规范格式（如 conventional commits）
+                        </div>
+                    </div>
+                    <div class="card fragment fade-up" style="border-top: 3px solid var(--accent-green); padding: 20px 24px; min-height: 220px;">
+                        <div class="card-title" style="font-size: 0.65em; margin-bottom: 8px;">💡 深度案例分析：Deepy 中的护栏</div>
+                        <div class="card-desc" style="font-size: 0.55em; line-height: 1.7; color: var(--text-secondary);">
+                            参考：<a href="https://github.com/kirineko/deepy/blob/main/AGENTS.md" target="_blank">deepy/AGENTS.md</a><br>
+                            - 精准约束了哪些依赖不能随意更改，哪些 API 必须严格保留<br>
+                            - 规约了开发、构建、提 PR 阶段的完整人机协同对齐流程
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ==================== SLIDE: 需求实现阶段 ==================== -->
+            <section>
+                <span class="slide-tag part2">Part 2 · 从 1 到 10</span>
+                <h2>🛠️ 需求实现阶段 — AI-native 框架与长程执行</h2>
+                <div class="card-grid cols-3" style="margin-top: 24px; gap: 16px;">
+                    <div class="card fragment fade-up" style="border-top: 3px solid var(--accent-blue); padding: 20px 24px; min-height: 280px;">
+                        <div class="card-title" style="font-size: 0.65em; margin-bottom: 8px;">🧭 AI-native 框架特性</div>
+                        <div class="card-desc" style="font-size: 0.55em; line-height: 1.6; color: var(--text-secondary);">
+                            - <strong>自动适配规约与环境</strong>：LangChain、Next.js 等框架自带目录组织和配置（如内置 skills、AGENTS.md），天生适合 AI 快速适配开发与代码自动生成<br>
+                            - <strong>内置动作能力</strong>：调用 <a href="https://github.com/langchain-ai/langchain-skills" target="_blank">langchain-skills</a>，为 Agent 提供专为 AI 优化过的预打包开发技能与原子动作
+                        </div>
+                    </div>
+                    <div class="card fragment fade-up" style="border-top: 3px solid var(--accent-green); padding: 20px 24px; min-height: 280px;">
+                        <div class="card-title" style="font-size: 0.65em; margin-bottom: 8px;">🔌 常见插件与 MCP 生态</div>
+                        <div class="card-desc" style="font-size: 0.55em; line-height: 1.7; color: var(--text-secondary);">
+                            - <strong>多维扩展提效</strong>：通过 MCP 模型上下文协议快速连通丰富生态<br>
+                            - <strong>流行集成实例</strong>：使用 <code>GitHub MCP</code> 自动化管理 Issue 和 PR，<code>Postgres MCP</code> 进行交互式数据库探查与查询测试，<code>Playwright MCP</code> 驱动无头浏览器执行 E2E 校验
+                        </div>
+                    </div>
+                    <div class="card fragment fade-up" style="border-top: 3px solid var(--accent-purple); padding: 20px 24px; min-height: 280px;">
+                        <div class="card-title" style="font-size: 0.65em; margin-bottom: 8px;">⚡ /goal 处理长程任务</div>
+                        <div class="card-desc" style="font-size: 0.55em; line-height: 1.6; color: var(--text-secondary);">
+                            - <strong>异步任务规划与自闭环</strong>：支持后台长周期复杂流程拆解运行，打破单次应答局限<br>
+                            - <strong>异常退避与堆栈自愈</strong>：编译构建或运行出错时，Agent 自动抓取 Error 堆栈，自主尝试修正并重试
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ==================== SLIDE: 测试与代码审查阶段 ==================== -->
+            <section>
+                <span class="slide-tag part2">Part 2 · 从 1 到 10</span>
+                <h2>🔍 测试与审查阶段 — 交叉检查与智能质量把关</h2>
+                <div class="card-grid cols-3" style="margin-top: 24px; gap: 16px;">
+                    <div class="card fragment fade-up" style="border-top: 3px solid var(--accent-orange); padding: 20px 24px; min-height: 280px;">
+                        <div class="card-title" style="font-size: 0.65em; margin-bottom: 8px;">👥 不同 Agent 交叉互检</div>
+                        <div class="card-desc" style="font-size: 0.55em; line-height: 1.7; color: var(--text-secondary);">
+                            - <strong>多模型检查防幻觉</strong>：模型 A 编写的代码，交由独立的模型 B 审查，避免盲点与模型自负<br>
+                            - <strong>专项审查代理</strong>：拉起 <code>[subagent] codex:review</code> 或 <code>cursor:review-bugbot</code> 重点审计边界异常和逻辑漏洞
+                        </div>
+                    </div>
+                    <div class="card fragment fade-up" style="border-top: 3px solid var(--accent-green); padding: 20px 24px; min-height: 280px;">
+                        <div class="card-title" style="font-size: 0.65em; margin-bottom: 8px;">🔌 插件化自动化质检</div>
+                        <div class="card-desc" style="font-size: 0.55em; line-height: 1.7; color: var(--text-secondary);">
+                            - <strong>非侵入式自动化质检</strong>：利用 <a href="https://github.com/openai/codex-plugin-cc" target="_blank">codex-plugin-cc</a> 等标准化工作流插件，实现标准化的交叉校验策略<br>
+                            - <strong>流程无缝结合</strong>：将二次校验无缝集成到 Git 提交与代码流水线
+                        </div>
+                    </div>
+                    <div class="card fragment fade-up" style="border-top: 3px solid var(--accent-purple); padding: 20px 24px; min-height: 280px;">
+                        <div class="card-title" style="font-size: 0.65em; margin-bottom: 8px;">♻️ /simplify 简化重构</div>
+                        <div class="card-desc" style="font-size: 0.55em; line-height: 1.7; color: var(--text-secondary);">
+                            - <strong>智能精炼重构</strong>：执行 <code>/simplify</code> 重构指令，指示 Agent 识别并移除冗余嵌套控制流与胶水代码<br>
+                            - <strong>结构直白利于维护</strong>：以最简单、最符合开发直觉、利于长期维护的形式进行精简与重构
+                        </div>
+                    </div>
+                </div>
+            </section>
+<!-- ==================== SLIDE: 不要做 Demo ==================== -->
+            <section>
+                <span class="slide-tag part2">Part 2 · 从 1 到 10</span>
+                <h2>⚠️ 不要做 Demo，要做产品</h2>
+                <div class="callout" style="border-left-color: var(--accent-orange); margin-top: 16px;">
+                    <div class="callout-title" style="font-size: 0.8em;">AI Builder 时代的核心提醒</div>
+                    <div class="callout-body" style="font-size: 0.68em; line-height: 1.8;">
+                        AI 降低了实现门槛，但不要停留在 Demo 阶段<br>
+                        要做出<strong>真正可用、持续迭代</strong>的完整产品
+                    </div>
+                </div>
+                <div class="card-grid cols-2 mt-2">
+                    <div class="card fragment fade-up" style="border-left: 4px solid var(--text-muted);">
+                        <div class="card-title" style="font-size: 0.7em;">❌ Demo 思维</div>
+                        <div class="card-desc" style="font-size: 0.58em; line-height: 1.8;">
+                            功能跑通就结束<br>
+                            不考虑用户体验和边界情况<br>
+                            没有版本管理和持续改进
+                        </div>
+                    </div>
+                    <div class="card fragment fade-up" style="border-left: 4px solid var(--accent-green);">
+                        <div class="card-title" style="font-size: 0.7em;">✅ 产品思维</div>
+                        <div class="card-desc" style="font-size: 0.58em; line-height: 1.8;">
+                            以用户为中心设计功能<br>
+                            关注交互细节和异常处理<br>
+                            持续收集反馈、迭代改进
+                        </div>
+                    </div>
+                </div>
+                <div class="fragment fade-up" style="margin-top: 16px;">
+                    <div class="callout green" style="padding: 12px 18px;">
+                        <div class="callout-body" style="font-size: 0.6em;">
+                            💡 做产品的过程本身，就是培养 <strong>Taste</strong> 最好的方式 —— 只有真正面对用户，才能磨练出产品品味
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ==================== SLIDE: 结论 ==================== -->
+            <section>
+                <span class="slide-tag part2">Part 2 · 从 1 到 10</span>
+                <h2>🎯 结论</h2>
+                <p class="small muted" style="margin-top: -4px;">从 190 行代码出发，我们学到了什么？</p>
+                <div style="text-align: center; margin-top: 20px;">
+                    <div class="formula-box" style="font-size: 1.1em; padding: 24px 40px;">
+                        <span class="f-eq" style="color: var(--accent-green);">AI-native</span>
+                        <span class="f-op">=</span>
+                        <span class="f-model">Taste</span>
+                        <span class="f-op">+</span>
+                        <span class="f-tools" style="color: var(--accent-purple);">AI-native 方法论</span>
+                    </div>
+                </div>
+                <div class="fragment fade-up">
+                    <div class="card-grid cols-3" style="margin-top: 20px;">
+                        <div class="card" style="border-top: 3px solid var(--accent-blue);">
+                            <div class="card-title" style="font-size: 0.65em;">🎨 产品品味</div>
+                            <div class="card-desc" style="font-size: 0.55em; line-height: 1.7;">
+                                知道<strong>做什么</strong><br>
+                                理解用户需求<br>
+                                把握产品方向
+                            </div>
+                        </div>
+                        <div class="card" style="border-top: 3px solid var(--accent-green);">
+                            <div class="card-title" style="font-size: 0.65em;">⚙️ 技术品味</div>
+                            <div class="card-desc" style="font-size: 0.55em; line-height: 1.7;">
+                                知道<strong>用什么做</strong><br>
+                                理解技术 trade-off<br>
+                                选择合适的工具与框架
+                            </div>
+                        </div>
+                        <div class="card" style="border-top: 3px solid var(--accent-purple);">
+                            <div class="card-title" style="font-size: 0.65em;">🚀 AI-native 方法论</div>
+                            <div class="card-desc" style="font-size: 0.55em; line-height: 1.7;">
+                                知道<strong>怎样做</strong><br>
+                                AI 工具 + 标准化流程<br>
+                                做产品，不做 Demo
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="fragment fade-up" style="margin-top: 16px;">
+                    <div class="callout green" style="padding: 12px 18px;">
+                        <div class="callout-body" style="font-size: 0.58em;">
+                            🎯 在 AI 时代，<strong>Taste 是人类最核心的竞争力</strong> —— 做产品的过程就是培养 Taste 的过程
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ==================== SLIDE: Deepy ==================== -->
+            <section>
+                <span class="slide-tag part2">Part 2 · 从 1 到 10</span>
+                <h2>🚀 Deepy — AI-native Agent 产品</h2>
+                <p class="small muted">基于以上 AI-native 方法论开发的 Coding Agent，前述功能均已实现</p>
+                <div class="card-grid cols-3" style="margin-top: 20px;">
+                    <div class="card" style="border-top: 3px solid var(--accent-blue); text-align: center;">
+                        <div class="card-icon">📦</div>
+                        <div class="card-title">下载体验</div>
+                        <div class="card-desc">
+                            <a href="https://deepy.kirineko.tech/" target="_blank" style="font-size: 0.95em;">deepy.kirineko.tech</a>
+                        </div>
+                    </div>
+                    <div class="card" style="border-top: 3px solid var(--accent-green); text-align: center;">
+                        <div class="card-icon">🐙</div>
+                        <div class="card-title">开源仓库</div>
+                        <div class="card-desc">
+                            <a href="https://github.com/kirineko/deepy" target="_blank" style="font-size: 0.95em;">github.com/kirineko/deepy</a>
+                        </div>
+                    </div>
+                    <div class="card" style="border-top: 3px solid var(--accent-purple); text-align: center;">
+                        <div class="card-icon">👤</div>
+                        <div class="card-title">关注作者</div>
+                        <div class="card-desc">
+                            <a href="https://github.com/kirineko" target="_blank" style="font-size: 0.95em;">github.com/kirineko</a>
+                        </div>
+                    </div>
+                </div>
+                <div style="text-align: center; margin-top: 28px;">
+                    <a href="https://deepy.kirineko.tech/" target="_blank" style="display: inline-flex; align-items: center; gap: 10px; background: var(--gradient-blue); color: #fff; font-size: 0.7em; font-weight: 600; padding: 12px 32px; border-radius: 10px; text-decoration: none; box-shadow: var(--shadow-md); transition: transform 0.2s;">
+                        ⬇️ 立即下载 Deepy
+                    </a>
+                </div>
+            </section>
+
+            <!-- ==================== SLIDE: END ==================== -->
+            <section class="slide-end">
+                <h2 style="margin-bottom: 0.1em;">Thank You 🎉</h2>
+                <p style="font-size: 0.6em; color: var(--text-muted); margin-bottom: 28px;">
+                    欢迎试用 · 欢迎反馈 · 欢迎 Star ⭐
+                </p>
+                <div style="display: flex; gap: 16px; justify-content: center; flex-wrap: wrap;">
+                    <a href="https://github.com/kirineko" class="end-link" target="_blank">
+                        👤 github.com/kirineko
+                    </a>
+                </div>
+            </section>
+
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/4.6.1/reveal.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/4.6.1/plugin/highlight/highlight.min.js"></script>
+    <script>
+        Reveal.initialize({
+            width: 1280,
+            height: 720,
+            margin: 0.08,
+            minScale: 0.2,
+            maxScale: 1.5,
+            hash: true,
+            slideNumber: 'c/t',
+            showSlideNumber: 'all',
+            transition: 'slide',
+            transitionSpeed: 'default',
+            backgroundTransition: 'fade',
+            center: false,
+            plugins: [RevealHighlight],
+            highlight: {
+                highlightOnLoad: true,
+            }
+        });
+    </script>
+</body>
+</html>
