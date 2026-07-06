@@ -47,11 +47,100 @@ def bash(args):
     return "".join(output_lines).strip() or "(empty)"
 
 
+
+def read_file(args):
+    """Read the contents of a file."""
+    path = args["path"]
+    with open(path, "r") as f:
+        content = f.read()
+    lines = content.split("\n")
+    max_lines = 2000
+    if len(lines) > max_lines:
+        content = "\n".join(lines[:max_lines]) + f"\n\n... truncated ({len(lines) - max_lines} more lines)"
+    return content or "(empty)"
+
+
+def write_file(args):
+    """Write content to a file (creates or overwrites)."""
+    path = args["path"]
+    content = args["content"]
+    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    with open(path, "w") as f:
+        f.write(content)
+    return f"Wrote {len(content)} bytes to {path}"
+
+
+def list_dir(args):
+    """List directory contents."""
+    path = args["path"]
+    entries = sorted(os.listdir(path))
+    result = []
+    for entry in entries:
+        full = os.path.join(path, entry)
+        if os.path.isdir(full):
+            result.append(f"📁 {entry}/")
+        else:
+            size = os.path.getsize(full)
+            result.append(f"📄 {entry} ({size} bytes)")
+    return "\n".join(result) if result else "(empty)"
+
+
+def gh(args):
+    """Run a GitHub CLI (gh) command.
+
+    Executes `gh <args>` and returns the output. Requires the GitHub CLI
+    to be installed and authenticated (run `gh auth login` first).
+    """
+    gh_args = args["args"]
+    # Build the full command as a list to avoid shell injection
+    cmd = ["gh"] + gh_args.split()
+    print(f"  {DIM}│ $ {' '.join(cmd)}{RESET}", flush=True)
+    try:
+        result = subprocess.run(
+            cmd,
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        output = result.stdout
+        if result.returncode != 0:
+            output += (("\n" if output else "") + result.stderr).strip()
+        # Stream output lines for display
+        for line in (output or "").split("\n"):
+            if line:
+                print(f"  {DIM}│ {line}{RESET}", flush=True)
+        return output.strip() or "(empty)"
+    except FileNotFoundError:
+        return "error: GitHub CLI (gh) is not installed. Install it from https://cli.github.com/"
+    except subprocess.TimeoutExpired:
+        return "(timed out after 30s)"
+
+
 TOOLS = {
     "bash": (
         "Run shell command",
         {"cmd": "string"},
         bash,
+    ),
+    "read_file": (
+        "Read the complete contents of a file given a relative or absolute path. Use this when you need to inspect file contents.",
+        {"path": "string"},
+        read_file,
+    ),
+    "write_file": (
+        "Write content to a file. Creates the file if it does not exist, or overwrites it entirely if it does.",
+        {"path": "string", "content": "string"},
+        write_file,
+    ),
+    "list_dir": (
+        "List the contents of a directory, showing files and subdirectories.",
+        {"path": "string"},
+        list_dir,
+    ),
+    "gh": (
+        "Run a GitHub CLI (gh) command. Pass the gh subcommand and arguments, e.g. 'pr list', 'issue view 123', 'repo view'. Requires gh to be installed and authenticated.",
+        {"args": "string"},
+        gh,
     ),
 }
 
