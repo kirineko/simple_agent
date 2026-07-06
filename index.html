@@ -283,7 +283,12 @@
         }
         /* Wide code block variant */
         .reveal pre.wide {
-            font-size: 0.56em;
+            font-size: 0.44em;
+        }
+        .reveal pre.wide code {
+            line-height: 1.26;
+            padding: 10px 16px;
+            max-height: 450px;
         }
         .reveal pre.compact {
             font-size: 0.46em;
@@ -638,6 +643,92 @@
                 </div>
             </section>
 
+            <!-- ==================== SLIDE: 自我介绍 ==================== -->
+            <section>
+                <h2>👋 自我介绍</h2>
+                <div class="two-col col-40-60" style="gap: 24px; margin-top: 14px; align-items: stretch;">
+                    <div class="card" style="border-top: 4px solid var(--accent-blue); padding: 24px 28px;">
+                        <div style="font-size: 1.1em; font-weight: 800; color: var(--text-primary); margin-bottom: 8px;">李祎</div>
+                        <div style="font-size: 0.62em; line-height: 1.8; color: var(--text-secondary);">
+                            华中科技大学软件工程硕士<br>
+                            <span class="hl-blue">Python Developer</span> / <span class="hl-green">AI Builder</span>
+                        </div>
+                        <div style="height: 1px; background: var(--border-color); margin: 18px 0;"></div>
+                        <ul class="num-list" style="margin: 0;">
+                            <li style="font-size: 0.58em; gap: 10px; margin-bottom: 10px;">
+                                <span class="num" style="width: 24px; height: 24px; font-size: 0.75em;">1</span>
+                                <span>毕业后主要从事 Python 全栈开发</span>
+                            </li>
+                            <li style="font-size: 0.58em; gap: 10px; margin-bottom: 10px;">
+                                <span class="num green" style="width: 24px; height: 24px; font-size: 0.75em;">2</span>
+                                <span>曾任某高校人工智能专业负责人、系统架构设计师</span>
+                            </li>
+                            <li style="font-size: 0.58em; gap: 10px; margin-bottom: 10px;">
+                                <span class="num purple" style="width: 24px; height: 24px; font-size: 0.75em;">3</span>
+                                <span>2024 年以来一直从事 AI Agent 领域的科研和开发工作</span>
+                            </li>
+                            <li style="font-size: 0.58em; gap: 10px; margin-bottom: 0;">
+                                <span class="num" style="width: 24px; height: 24px; font-size: 0.75em; background: linear-gradient(135deg, #EA580C, #F97316);">4</span>
+                                <span>详细请通过 GitHub 了解：<a href="https://github.com/kirineko" target="_blank">github.com/kirineko</a></span>
+                            </li>
+                        </ul>
+                    </div>
+                    <div>
+                        <h3 style="font-size: 0.65em; margin-bottom: 8px;">🚀 开发项目</h3>
+                        <table style="font-size: 0.48em; margin-bottom: 14px;">
+                            <thead>
+                                <tr>
+                                    <th style="width: 32%;">项目</th>
+                                    <th>简介 / 链接</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td><strong>Coding Agent CLI</strong></td>
+                                    <td><a href="https://github.com/kirineko/deepy" target="_blank">github.com/kirineko/deepy</a></td>
+                                </tr>
+                                <tr>
+                                    <td><strong>办公 Agent 桌面端</strong></td>
+                                    <td><a href="https://github.com/kirineko/doc_agent" target="_blank">github.com/kirineko/doc_agent</a></td>
+                                </tr>
+                            </tbody>
+                        </table>
+
+                        <h3 style="font-size: 0.65em; margin-bottom: 8px;">📚 深入研究的开源项目源码</h3>
+                        <table style="font-size: 0.43em;">
+                            <thead>
+                                <tr>
+                                    <th style="width: 28%;">项目</th>
+                                    <th>源码地址</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td><strong>nanocode</strong></td>
+                                    <td><a href="https://github.com/1rgs/nanocode" target="_blank">github.com/1rgs/nanocode</a></td>
+                                </tr>
+                                <tr>
+                                    <td><strong>Mini-Agent</strong></td>
+                                    <td><a href="https://github.com/MiniMax-AI/Mini-Agent" target="_blank">github.com/MiniMax-AI/Mini-Agent</a></td>
+                                </tr>
+                                <tr>
+                                    <td><strong>deepagents</strong></td>
+                                    <td><a href="https://github.com/langchain-ai/deep-agents-from-scratch" target="_blank">github.com/langchain-ai/deep-agents-from-scratch</a></td>
+                                </tr>
+                                <tr>
+                                    <td><strong>DeepResearch</strong></td>
+                                    <td><a href="https://github.com/langchain-ai/open_deep_research" target="_blank">github.com/langchain-ai/open_deep_research</a></td>
+                                </tr>
+                                <tr>
+                                    <td><strong>gemini-fullstack-langgraph</strong></td>
+                                    <td><a href="https://github.com/google-gemini/gemini-fullstack-langgraph-quickstart" target="_blank">github.com/google-gemini/gemini-fullstack-langgraph-quickstart</a></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
             <!-- ==================== PART 1 DIVIDER ==================== -->
             <section class="slide-section">
                 <div class="section-number blue">01</div>
@@ -846,7 +937,7 @@ def bash(args):
                 <div class="two-col" style="gap: 18px;">
                     <div>
                         <h3 style="font-size: 0.6em; margin-bottom: 2px;">Python 定义（输入）</h3>
-                        <pre style="font-size: 0.50em; margin: 6px 0;"><code class="language-python" data-trim data-noescape style="padding: 10px 16px; line-height: 1.32; max-height: 600px;">
+                        <pre style="font-size: 0.43em; margin: 4px 0;"><code class="language-python" data-trim data-noescape style="padding: 8px 12px; line-height: 1.22; max-height: 410px;">
 # 工具注册表：名称 → (描述, 参数, 函数)
 TOOLS = {
     "bash": (
@@ -878,7 +969,7 @@ def make_schema():
                     </div>
                     <div>
                         <h3 style="font-size: 0.6em; margin-bottom: 2px;">生成的 JSON Schema（输出）→ 传给 LLM</h3>
-                        <pre style="font-size: 0.50em; margin: 6px 0;"><code class="language-json" data-trim data-noescape style="padding: 10px 16px; line-height: 1.32; max-height: 600px;">
+                        <pre style="font-size: 0.43em; margin: 4px 0;"><code class="language-json" data-trim data-noescape style="padding: 8px 12px; line-height: 1.22; max-height: 410px;">
 // make_schema() 的输出 → call_api() 的 tools 字段
 [
   {
@@ -913,7 +1004,7 @@ def make_schema():
                 <h2>🔄 Agent Loop — 核心循环</h2>
                 <div class="two-col" style="grid-template-columns: 45fr 55fr; gap: 20px;">
                     <div>
-                        <pre style="font-size: 0.50em; margin: 0;"><code class="language-python" data-trim data-noescape style="padding: 10px 16px; line-height: 1.32; max-height: 600px;">
+                        <pre style="font-size: 0.43em; margin: 0;"><code class="language-python" data-trim data-noescape style="padding: 8px 12px; line-height: 1.22; max-height: 430px;">
 # Agent Loop：循环直到 LLM 不再调用工具
 while True:
     # 1️⃣ 请求 LLM
