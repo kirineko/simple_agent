@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""nanocode - minimal claude code alternative"""
+"""nanocode - minimal coding agent"""
 
 import json
 import os
@@ -7,22 +7,16 @@ import re
 import subprocess
 import urllib.request
 
-ZHIPU_API_KEY = os.environ.get("ZHIPU_API_KEY", "")
-API_URL = "https://api.z.ai/api/anthropic/v1/messages"
-MODEL = os.environ.get("MODEL", "glm-5.2")
+API_KEY = os.environ.get("OPENCODE_API_KEY", "")
+API_URL = "https://opencode.ai/zen/go/v1/chat/completions"
+MODEL = os.environ.get("MODEL", "grok-4.5")
 
 # ANSI colors
 RESET, BOLD, DIM = "\033[0m", "\033[1m", "\033[2m"
-BLUE, CYAN, GREEN, YELLOW, RED = (
-    "\033[34m",
-    "\033[36m",
-    "\033[32m",
-    "\033[33m",
-    "\033[31m",
-)
+BLUE, CYAN, GREEN, RED = "\033[34m", "\033[36m", "\033[32m", "\033[31m"
 
 
-# --- Tool implementations ---
+# --- Tools ---
 def bash(args):
     proc = subprocess.Popen(
         args["cmd"],
@@ -31,28 +25,20 @@ def bash(args):
         stderr=subprocess.STDOUT,
         text=True,
     )
-    output_lines = []
+    lines = []
     try:
-        while True:
-            line = proc.stdout.readline()
-            if not line and proc.poll() is not None:
-                break
-            if line:
-                print(f"  {DIM}│ {line.rstrip()}{RESET}", flush=True)
-                output_lines.append(line)
+        for line in proc.stdout:
+            print(f"  {DIM}│ {line.rstrip()}{RESET}", flush=True)
+            lines.append(line)
         proc.wait(timeout=30)
     except subprocess.TimeoutExpired:
         proc.kill()
-        output_lines.append("\n(timed out after 30s)")
-    return "".join(output_lines).strip() or "(empty)"
+        lines.append("\n(timed out after 30s)")
+    return "".join(lines).strip() or "(empty)"
 
 
 TOOLS = {
-    "bash": (
-        "Run shell command",
-        {"cmd": "string"},
-        bash,
-    ),
+    "bash": ("Run shell command", {"cmd": "string"}, bash),
 }
 
 
@@ -64,64 +50,78 @@ def run_tool(name, args):
 
 
 def make_schema():
-    result = []
-    for name, (description, params, _fn) in TOOLS.items():
+    """Build OpenAI-compatible tools list from TOOLS.
+
+    Param types may end with '?' to mark optional fields, e.g. {"path": "string?"}.
+    """
+    schema = []
+    for name, (description, params, _) in TOOLS.items():
         properties = {}
         required = []
         for param_name, param_type in params.items():
-            is_optional = param_type.endswith("?")
-            base_type = param_type.rstrip("?")
-            properties[param_name] = {
-                "type": base_type
-            }
-            if not is_optional:
+            optional = param_type.endswith("?")
+            properties[param_name] = {"type": param_type.rstrip("?")}
+            if not optional:
                 required.append(param_name)
-        result.append(
+        schema.append(
             {
-                "name": name,
-                "description": description,
-                "input_schema": {
-                    "type": "object",
-                    "properties": properties,
-                    "required": required,
+                "type": "function",
+                "function": {
+                    "name": name,
+                    "description": description,
+                    "parameters": {
+                        "type": "object",
+                        "properties": properties,
+                        "required": required,
+                    },
                 },
             }
         )
-    return result
+    return schema
 
 
 def call_api(messages, system_prompt):
-    request = urllib.request.Request(
+    body = {
+        "model": MODEL,
+        "max_tokens": 8192,
+        "messages": [{"role": "system", "content": system_prompt}, *messages],
+        "tools": make_schema(),
+        "tool_choice": "auto",
+    }
+    req = urllib.request.Request(
         API_URL,
-        data=json.dumps(
-            {
-                "model": MODEL,
-                "max_tokens": 8192,
-                "system": system_prompt,
-                "messages": messages,
-                "tools": make_schema(),
-            }
-        ).encode(),
+        data=json.dumps(body).encode(),
         headers={
             "Content-Type": "application/json",
-            "anthropic-version": "2023-06-01",
-            "x-api-key": ZHIPU_API_KEY,
+            "Authorization": f"Bearer {API_KEY}",
+            "User-Agent": "nanocode/1.0",
         },
     )
-    response = urllib.request.urlopen(request)
-    return json.loads(response.read())
+    with urllib.request.urlopen(req) as resp:
+        return json.loads(resp.read())
 
 
 def separator():
-    return f"{DIM}{'─' * min(os.get_terminal_size().columns, 80)}{RESET}"
+    width = min(os.get_terminal_size().columns, 80)
+    return f"{DIM}{'─' * width}{RESET}"
 
 
 def render_markdown(text):
     return re.sub(r"\*\*(.+?)\*\*", f"{BOLD}\\1{RESET}", text)
 
 
+def preview_result(result):
+    result_lines = result.split("\n")
+    preview = result_lines[0][:60]
+    if len(result_lines) > 1:
+        preview += f" ... +{len(result_lines) - 1} lines"
+    elif len(result_lines[0]) > 60:
+        preview += "..."
+    return preview
+
+
 def main():
-    print(f"{BOLD}nanocode{RESET} | {DIM}{MODEL} (Zhipu) | {os.getcwd()}{RESET}\n")
+    print(f"{BOLD}nanocode{RESET} | {DIM}{MODEL} (OpenCode Zen) | {os.getcwd()}{RESET}\n")
     messages = []
     system_prompt = f"Concise coding assistant. cwd: {os.getcwd()}"
 
@@ -141,46 +141,39 @@ def main():
 
             messages.append({"role": "user", "content": user_input})
 
-            # agentic loop: keep calling API until no more tool calls
+            # agent loop: call model until it stops requesting tools
             while True:
-                response = call_api(messages, system_prompt)
-                content_blocks = response.get("content", [])
-                tool_results = []
+                msg = call_api(messages, system_prompt)["choices"][0]["message"]
+                text = msg.get("content") or ""
+                tool_calls = msg.get("tool_calls") or []
 
-                for block in content_blocks:
-                    if block["type"] == "text":
-                        print(f"\n{CYAN}⏺{RESET} {render_markdown(block['text'])}")
+                if text:
+                    print(f"\n{CYAN}⏺{RESET} {render_markdown(text)}")
 
-                    if block["type"] == "tool_use":
-                        tool_name = block["name"]
-                        tool_args = block["input"]
-                        arg_preview = str(list(tool_args.values())[0])[:50]
-                        print(
-                            f"\n{GREEN}⏺ {tool_name.capitalize()}{RESET}({DIM}{arg_preview}{RESET})"
-                        )
+                assistant = {"role": "assistant", "content": text or None}
+                if tool_calls:
+                    assistant["tool_calls"] = tool_calls
+                messages.append(assistant)
 
-                        result = run_tool(tool_name, tool_args)
-                        result_lines = result.split("\n")
-                        preview = result_lines[0][:60]
-                        if len(result_lines) > 1:
-                            preview += f" ... +{len(result_lines) - 1} lines"
-                        elif len(result_lines[0]) > 60:
-                            preview += "..."
-                        print(f"  {DIM}⎿  {preview}{RESET}")
-
-                        tool_results.append(
-                            {
-                                "type": "tool_result",
-                                "tool_use_id": block["id"],
-                                "content": result,
-                            }
-                        )
-
-                messages.append({"role": "assistant", "content": content_blocks})
-
-                if not tool_results:
+                if not tool_calls:
                     break
-                messages.append({"role": "user", "content": tool_results})
+
+                for call in tool_calls:
+                    name = call["function"]["name"]
+                    args = json.loads(call["function"]["arguments"])
+                    arg_preview = str(next(iter(args.values()), ""))[:50]
+                    print(f"\n{GREEN}⏺ {name.capitalize()}{RESET}({DIM}{arg_preview}{RESET})")
+
+                    result = run_tool(name, args)
+                    print(f"  {DIM}⎿  {preview_result(result)}{RESET}")
+
+                    messages.append(
+                        {
+                            "role": "tool",
+                            "tool_call_id": call["id"],
+                            "content": result,
+                        }
+                    )
 
             print()
 
