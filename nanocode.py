@@ -37,86 +37,8 @@ def bash(args):
     return "".join(lines).strip() or "(empty)"
 
 
-def read(args):
-    path = args["path"]
-    with open(path, "r", encoding="utf-8", errors="replace") as f:
-        content = f.read()
-    if not content:
-        return f"(empty file: {path})"
-    # number lines for easier editing references
-    lines = content.splitlines()
-    width = len(str(len(lines)))
-    numbered = [f"{i:>{width}}| {line}" for i, line in enumerate(lines, 1)]
-    return "\n".join(numbered)
-
-
-def write(args):
-    path = args["path"]
-    content = args["content"]
-    parent = os.path.dirname(path)
-    if parent:
-        os.makedirs(parent, exist_ok=True)
-    with open(path, "w", encoding="utf-8") as f:
-        f.write(content)
-    lines = content.count("\n") + (0 if content.endswith("\n") or not content else 1)
-    return f"wrote {lines} lines to {path}"
-
-
-def edit(args):
-    path = args["path"]
-    old = args["old_str"]
-    new = args["new_str"]
-    with open(path, "r", encoding="utf-8", errors="replace") as f:
-        content = f.read()
-    count = content.count(old)
-    if count == 0:
-        return f"error: old_str not found in {path}"
-    if count > 1:
-        return f"error: old_str found {count} times in {path}; must be unique"
-    with open(path, "w", encoding="utf-8") as f:
-        f.write(content.replace(old, new, 1))
-    return f"edited {path}"
-
-
-def gh(args):
-    """Run GitHub CLI (gh) command. Pass args without the leading 'gh'."""
-    cmd = args["args"].strip()
-    if cmd.startswith("gh "):
-        cmd = cmd[3:].strip()
-    full = f"gh {cmd}" if cmd else "gh"
-    proc = subprocess.Popen(
-        full,
-        shell=True,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        text=True,
-    )
-    lines = []
-    try:
-        for line in proc.stdout:
-            print(f"  {DIM}│ {line.rstrip()}{RESET}", flush=True)
-            lines.append(line)
-        proc.wait(timeout=60)
-    except subprocess.TimeoutExpired:
-        proc.kill()
-        lines.append("\n(timed out after 60s)")
-    return "".join(lines).strip() or "(empty)"
-
-
 TOOLS = {
     "bash": ("Run shell command", {"cmd": "string"}, bash),
-    "read": ("Read a file (numbered lines)", {"path": "string"}, read),
-    "write": ("Write a file (create or overwrite)", {"path": "string", "content": "string"}, write),
-    "edit": (
-        "Edit a file by replacing a unique old_str with new_str",
-        {"path": "string", "old_str": "string", "new_str": "string"},
-        edit,
-    ),
-    "gh": (
-        "Run GitHub CLI command (issues, PRs, repos, etc). Pass args without leading 'gh', e.g. 'pr list' or 'issue create --title ...'",
-        {"args": "string"},
-        gh,
-    ),
 }
 
 
